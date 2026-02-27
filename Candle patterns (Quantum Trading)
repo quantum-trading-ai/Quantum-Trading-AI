@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Свечные Паттерны · Quantum Trading AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --navy:       #050e1f;
+  --navy2:      #071529;
+  --navy3:      #0c2040;
+  --navy4:      #122848;
+  --blue-mid:   #1a4a8a;
+  --blue-light: #2d7dd2;
+  --accent:     #3b9eff;
+  --accent2:    #5fb3ff;
+  --bull:       #22d47a;
+  --bull-dim:   rgba(34,212,122,0.13);
+  --bear:       #ff3f5e;
+  --bear-dim:   rgba(255,63,94,0.13);
+  --white:      #ffffff;
+  --off-white:  #ffffff;
+  --muted:      #d0e8ff;
+  --border:     rgba(61,158,255,0.12);
+}
+
+html {
+  background: #050e1f;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  background: #050e1f;
+  color: #ffffff;
+  font-family: 'Manrope', sans-serif;
+  padding: 0;
+  overflow-x: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  html, body { background: #050e1f !important; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body::before { display: none; }
+  .hero-glow { display: none; }
+  .pcard { break-inside: avoid; }
+  .grid { break-inside: avoid; }
+}
+
+/* ─── NOISE OVERLAY ─── */
+body::before {
+  content:'';
+  position:absolute; inset:0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:0; opacity:.4;
+}
+
+/* ─── HERO GLOW ─── */
+.hero-glow {
+  position: absolute;
+  top: -120px; left: 50%;
+  transform: translateX(-50%);
+  width: 900px; height: 500px;
+  background: radial-gradient(ellipse at center, rgba(45,125,210,0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 56px 24px 70px;
+}
+
+/* ─── TOP BADGE ─── */
+.top-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #3b9eff;
+  border: 1px solid #3b9eff;
+  border-radius: 100px;
+  padding: 6px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: #050e1f;
+  margin-bottom: 22px;
+}
+.top-badge .dot {
+  width: 6px; height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 1.8s ease infinite;
+}
+
+/* ─── HEADER ─── */
+header { text-align: center; margin-bottom: 52px; }
+header h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(52px, 9vw, 92px);
+  letter-spacing: 3px;
+  line-height: 1;
+  color: #ffffff;
+}
+header h1 .hl { color: #3b9eff; }
+header .sub {
+  margin-top: 18px;
+  font-size: 15px;
+  color: #ffffff;
+  max-width: 500px;
+  margin-inline: auto;
+  line-height: 1.7;
+}
+header .sub strong { color: #ffffff; font-weight: 700; }
+
+/* ─── INTRO CARD ─── */
+.intro-card {
+  background: var(--navy3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 14px;
+  padding: 22px 26px;
+  margin-bottom: 48px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: #ffffff;
+}
+.intro-card strong { color: #7ec8ff; }
+
+/* ─── SECTION LABEL ─── */
+.sec-label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.sec-label .pill {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 13px;
+  letter-spacing: 2px;
+  padding: 5px 16px;
+  border-radius: 100px;
+}
+.pill-bull { background: #22d47a; color: #050e1f; border: 1px solid #22d47a; font-weight: 800; }
+.pill-bear { background: #ff3f5e; color: #ffffff; border: 1px solid #ff3f5e; font-weight: 800; }
+.sec-label h2 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 30px;
+  letter-spacing: 2px;
+  color: #ffffff;
+}
+
+/* ─── PATTERN GRID ─── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 44px;
+}
+@media(max-width:640px){ .grid{ grid-template-columns:1fr; } }
+
+.pcard {
+  background: var(--navy2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px 20px 20px;
+  position: relative;
+  overflow: hidden;
+  transition: transform .25s, box-shadow .25s;
+}
+.pcard:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 24px 60px rgba(0,0,0,.5);
+}
+.pcard::before {
+  content:'';
+  position:absolute; top:0; left:0; right:0;
+  height:2px;
+}
+.pcard.bull::before { background: linear-gradient(90deg, var(--bull), transparent 80%); }
+.pcard.bear::before { background: linear-gradient(90deg, var(--bear), transparent 80%); }
+
+/* Corner glow */
+.pcard::after {
+  content:'';
+  position:absolute; top:-40px; right:-40px;
+  width:120px; height:120px;
+  border-radius:50%;
+  pointer-events:none;
+}
+.pcard.bull::after { background: radial-gradient(circle, rgba(34,212,122,0.07), transparent 70%); }
+.pcard.bear::after { background: radial-gradient(circle, rgba(255,63,94,0.07), transparent 70%); }
+
+/* ─── CANDLE CHART ─── */
+.chart-area {
+  height: 125px;
+  margin-bottom: 18px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  overflow: visible;
+}
+
+/* Generic candle piece styles applied via JS-free inline SVG */
+.chart-area svg { overflow: visible; }
+
+.ptitle {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px;
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+}
+.pcard.bull .ptitle { color: var(--bull); }
+.pcard.bear .ptitle { color: var(--bear); }
+
+.pdesc {
+  font-size: 12.5px;
+  color: #ffffff;
+  line-height: 1.65;
+  margin-bottom: 14px;
+}
+
+.ptag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  display: inline-block;
+}
+.pcard.bull .ptag { background: rgba(34,212,122,0.2); color: #ffffff; border: 1px solid rgba(34,212,122,0.5); }
+.pcard.bear .ptag { background: rgba(255,63,94,0.2);  color: #ffffff; border: 1px solid rgba(255,63,94,0.5); }
+
+/* ─── SIGNAL BADGE ON CARD ─── */
+.signal-badge {
+  position: absolute;
+  top: 14px; right: 14px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  padding: 3px 10px;
+  border-radius: 4px;
+}
+.pcard.bull .signal-badge { background: #22d47a; color: #050e1f; border: 1px solid #22d47a; font-weight: 800; }
+.pcard.bear .signal-badge { background: #ff3f5e; color: #ffffff; border: 1px solid #ff3f5e; font-weight: 800; }
+
+/* ─── WHY BLOCK ─── */
+.why {
+  background: linear-gradient(135deg, var(--navy3) 0%, var(--navy4) 100%);
+  border: 1px solid rgba(59,158,255,0.18);
+  border-radius: 16px;
+  padding: 32px 34px;
+  margin-bottom: 44px;
+}
+.why h3 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  letter-spacing: 2px;
+  color: var(--accent2);
+  margin-bottom: 20px;
+}
+.why-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media(max-width:500px){ .why-grid{ grid-template-columns:1fr; } }
+.why-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #ffffff;
+  line-height: 1.55;
+}
+.why-item .icon {
+  flex-shrink: 0;
+  width: 24px; height: 24px;
+  background: rgba(59,158,255,0.12);
+  border: 1px solid rgba(59,158,255,0.25);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  margin-top: 1px;
+}
+
+/* ─── BOT BLOCK ─── */
+.bot-block {
+  background: var(--navy2);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 34px;
+  margin-bottom: 44px;
+  position: relative;
+  overflow: hidden;
+}
+.bot-block::before {
+  content:'';
+  position:absolute; top:-80px; right:-80px;
+  width:280px; height:280px;
+  background: radial-gradient(circle, rgba(59,158,255,0.09), transparent 70%);
+  pointer-events:none;
+}
+.bot-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.bot-logo {
+  width: 54px; height: 54px;
+  background: linear-gradient(135deg, var(--blue-mid), var(--accent));
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+}
+.bot-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 26px;
+  letter-spacing: 2px;
+  color: var(--white);
+  line-height: 1;
+}
+.bot-sub {
+  font-size: 12px;
+  color: #ffffff;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.bot-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 22px;
+}
+@media(max-width:500px){ .bot-stats{ grid-template-columns:1fr; } }
+.stat {
+  background: var(--navy3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 14px;
+  text-align: center;
+}
+.stat .val {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px;
+  line-height: 1;
+  color: var(--accent);
+  letter-spacing: 1px;
+}
+.stat .val.green { color: var(--bull); }
+.stat .lbl {
+  font-size: 11px;
+  color: #ffffff;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 4px;
+}
+
+.bot-features {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media(max-width:500px){ .bot-features{ grid-template-columns:1fr; } }
+.bot-features li {
+  font-size: 13px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bot-features li::before {
+  content: '→';
+  color: var(--accent);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ─── CTA ─── */
+.cta {
+  background: linear-gradient(135deg, #071e3d 0%, #0c2a50 50%, #071529 100%);
+  border: 1px solid rgba(59,158,255,0.3);
+  border-radius: 20px;
+  padding: 44px 36px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 36px;
+}
+.cta::before {
+  content:'';
+  position:absolute; bottom:-100px; left:50%;
+  transform:translateX(-50%);
+  width:500px; height:300px;
+  background: radial-gradient(ellipse, rgba(59,158,255,0.12), transparent 70%);
+  pointer-events:none;
+}
+.cta-eyebrow {
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.cta h3 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(32px, 5vw, 52px);
+  letter-spacing: 2px;
+  color: var(--white);
+  margin-bottom: 12px;
+}
+.cta p {
+  font-size: 14px;
+  color: #ffffff;
+  max-width: 460px;
+  margin: 0 auto 28px;
+  line-height: 1.65;
+}
+.cta p strong { color: #ffffff; font-weight: 800; }
+
+.deposit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #22d47a;
+  border: 1px solid #22d47a;
+  border-radius: 100px;
+  padding: 6px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #050e1f;
+  margin-bottom: 22px;
+}
+.deposit-badge .arrow { font-size: 14px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, var(--blue-mid), var(--accent));
+  color: #fff;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 16px 40px;
+  border-radius: 10px;
+  text-decoration: none;
+  transition: opacity .2s, transform .2s, box-shadow .2s;
+  box-shadow: 0 8px 32px rgba(45,125,210,0.35);
+}
+.btn:hover {
+  opacity: .9;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 40px rgba(45,125,210,0.5);
+}
+.btn .arr { font-size: 18px; }
+
+.free-note {
+  margin-top: 14px;
+  font-size: 12px;
+  color: #ffffff;
+}
+.free-note strong { color: var(--bull); }
+
+/* ─── CONTACTS ─── */
+.contacts {
+  background: var(--navy2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 26px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.contacts-left h4 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px;
+  letter-spacing: 1.5px;
+  color: var(--white);
+  margin-bottom: 4px;
+}
+.contacts-left p {
+  font-size: 13px;
+  color: #ffffff;
+}
+.tg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(59,158,255,0.12);
+  border: 1px solid rgba(59,158,255,0.3);
+  color: var(--accent2);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  text-decoration: none;
+  transition: background .2s;
+}
+.tg-btn:hover { background: rgba(59,158,255,0.2); }
+.tg-btn .tg-icon { font-size: 18px; }
+
+/* ─── FOOTER ─── */
+footer {
+  text-align: center;
+  margin-top: 32px;
+  font-size: 11px;
+  color: #8ab4d8;
+  letter-spacing: 1px;
+}
+footer span { color: #5fb3ff; }
+
+/* ─── ANIMATIONS ─── */
+@keyframes pulse {
+  0%,100%{ opacity:1; transform:scale(1); }
+  50%{ opacity:.5; transform:scale(1.4); }
+}
+</style>
+</head>
+<body>
+<div style="background:#050e1f; min-height:100vh; min-width:100%;">
+<div class="hero-glow"></div>
+<div class="wrap">
+
+  <!-- TOP BADGE -->
+  <div style="text-align:center; margin-bottom:0">
+    <div class="top-badge" style="margin-bottom:22px">
+      <span class="dot"></span>
+      Quantum Trading AI · Обучение
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header>
+    <h1>Свечные <span class="hl">Паттерны</span></h1>
+    <p class="sub">Язык рынка, который должен знать каждый трейдер.<br>
+    <strong>Читай графики — предсказывай движение цены.</strong></p>
+  </header>
+
+  <!-- INTRO -->
+  <div class="intro-card">
+    Японские свечи — это не просто линии на графике. Каждая из них отражает <strong>реальную борьбу между покупателями и продавцами</strong> за конкретный промежуток времени. Когда свечи складываются в определённые комбинации — паттерны — рынок буквально говорит тебе, что будет дальше. Это фундамент технического анализа, который используют профессионалы по всему миру.
+  </div>
+
+  <!-- ══════ BULLISH ══════ -->
+  <div class="sec-label">
+    <span class="pill pill-bull">▲ BUY SIGNAL</span>
+    <h2>Бычьи Паттерны</h2>
+  </div>
+
+  <div class="grid">
+
+    <!-- BULL PIN BAR -->
+    <div class="pcard bull">
+      <span class="signal-badge">BUY</span>
+      <div class="chart-area">
+        <svg width="160" height="100" viewBox="0 0 160 100">
+          <!-- downtrend context -->
+          <polyline points="10,20 30,30 50,42 70,55" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- wick down long -->
+          <line x1="85" y1="22" x2="85" y2="88" stroke="#22d47a" stroke-width="2"/>
+          <!-- body small top -->
+          <rect x="79" y="22" width="12" height="18" rx="2" fill="#22d47a"/>
+          <!-- uptrend after -->
+          <polyline points="100,50 120,38 140,26 158,16" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- labels -->
+          <text x="85" y="97" text-anchor="middle" fill="#22d47a" font-size="9" font-family="Manrope" font-weight="700">длинный хвост</text>
+          <text x="85" y="16" text-anchor="middle" fill="#22d47a" font-size="9" font-family="Manrope" font-weight="700">тело</text>
+        </svg>
+      </div>
+      <div class="ptitle">Бычий Пин-Бар</div>
+      <div class="pdesc">Длинный нижний хвост и маленькое тело вверху. Продавцы попытались продавить цену — покупатели жёстко отбили и закрыли свечу высоко. Разворот вверх.</div>
+      <span class="ptag">Хвост вниз = покупатели победили</span>
+    </div>
+
+    <!-- BULL HARAMI -->
+    <div class="pcard bull">
+      <span class="signal-badge">BUY</span>
+      <div class="chart-area">
+        <svg width="160" height="110" viewBox="0 0 160 110">
+          <polyline points="10,20 30,28 50,38" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- big red candle -->
+          <line x1="80" y1="12" x2="80" y2="20" stroke="#ff3f5e" stroke-width="2"/>
+          <rect x="72" y="20" width="16" height="46" rx="2" fill="#ff3f5e"/>
+          <line x1="80" y1="66" x2="80" y2="74" stroke="#ff3f5e" stroke-width="2"/>
+          <!-- small green candle inside -->
+          <line x1="95" y1="32" x2="95" y2="38" stroke="#22d47a" stroke-width="2"/>
+          <rect x="89" y="38" width="12" height="24" rx="2" fill="#22d47a"/>
+          <line x1="95" y1="62" x2="95" y2="68" stroke="#22d47a" stroke-width="2"/>
+          <!-- uptrend -->
+          <polyline points="114,52 132,38 150,24" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- label big red — left, row 1 -->
+          <text x="80" y="88" text-anchor="middle" fill="#ff3f5e" font-size="9" font-family="Manrope" font-weight="700">▲ большая</text>
+          <!-- label small green — right, row 2 -->
+          <text x="95" y="102" text-anchor="middle" fill="#22d47a" font-size="9" font-family="Manrope" font-weight="700">▶ малая</text>
+        </svg>
+      </div>
+      <div class="ptitle">Бычий Харами</div>
+      <div class="pdesc">Маленькая зелёная свеча «прячется» внутри большой красной. Импульс продавцов иссякает — рынок берёт паузу перед разворотом вверх.</div>
+      <span class="ptag">Малая внутри большой = разворот</span>
+    </div>
+
+    <!-- BULL ENGULFING -->
+    <div class="pcard bull">
+      <span class="signal-badge">BUY</span>
+      <div class="chart-area">
+        <svg width="160" height="100" viewBox="0 0 160 100">
+          <polyline points="10,20 30,30 50,42" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- small red -->
+          <line x1="72" y1="28" x2="72" y2="34" stroke="#ff3f5e" stroke-width="2"/>
+          <rect x="66" y="34" width="12" height="28" rx="2" fill="#ff3f5e"/>
+          <line x1="72" y1="62" x2="72" y2="68" stroke="#ff3f5e" stroke-width="2"/>
+          <!-- big green engulfs -->
+          <line x1="92" y1="18" x2="92" y2="26" stroke="#22d47a" stroke-width="2"/>
+          <rect x="85" y="26" width="14" height="44" rx="2" fill="#22d47a"/>
+          <line x1="92" y1="70" x2="92" y2="78" stroke="#22d47a" stroke-width="2"/>
+          <!-- uptrend -->
+          <polyline points="112,56 132,40 152,24" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- arrow -->
+          <text x="92" y="97" text-anchor="middle" fill="#22d47a" font-size="9" font-family="Manrope" font-weight="700">поглощает ↑</text>
+        </svg>
+      </div>
+      <div class="ptitle">Бычье Поглощение</div>
+      <div class="pdesc">Зелёная свеча полностью поглощает красную. Один из мощнейших сигналов разворота — покупатели взяли полный контроль над рынком.</div>
+      <span class="ptag">Чем больше поглощение — тем сильнее</span>
+    </div>
+
+  </div><!-- /grid bull -->
+
+  <!-- ══════ BEARISH ══════ -->
+  <div class="sec-label">
+    <span class="pill pill-bear">▼ SELL SIGNAL</span>
+    <h2>Медвежьи Паттерны</h2>
+  </div>
+
+  <div class="grid">
+
+    <!-- BEAR PIN BAR -->
+    <div class="pcard bear">
+      <span class="signal-badge">SELL</span>
+      <div class="chart-area">
+        <svg width="160" height="100" viewBox="0 0 160 100">
+          <polyline points="10,70 30,58 50,46 68,35" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- body small bottom -->
+          <rect x="79" y="56" width="12" height="18" rx="2" fill="#ff3f5e"/>
+          <!-- wick up long -->
+          <line x1="85" y1="10" x2="85" y2="56" stroke="#ff3f5e" stroke-width="2"/>
+          <line x1="85" y1="74" x2="85" y2="78" stroke="#ff3f5e" stroke-width="2"/>
+          <polyline points="100,68 120,78 140,86 158,92" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <text x="85" y="4" text-anchor="middle" fill="#ff3f5e" font-size="9" font-family="Manrope" font-weight="700">длинный хвост</text>
+          <text x="85" y="94" text-anchor="middle" fill="#ff3f5e" font-size="9" font-family="Manrope" font-weight="700">тело</text>
+        </svg>
+      </div>
+      <div class="ptitle">Медвежий Пин-Бар</div>
+      <div class="pdesc">Длинный верхний хвост, маленькое тело внизу. Покупатели не удержали высоту — продавцы жёстко сбили цену. Разворот вниз.</div>
+      <span class="ptag">Хвост вверх = продавцы победили</span>
+    </div>
+
+    <!-- BEAR HARAMI -->
+    <div class="pcard bear">
+      <span class="signal-badge">SELL</span>
+      <div class="chart-area">
+        <svg width="160" height="110" viewBox="0 0 160 110">
+          <polyline points="10,72 30,62 50,50" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- big green -->
+          <line x1="76" y1="14" x2="76" y2="22" stroke="#22d47a" stroke-width="2"/>
+          <rect x="70" y="22" width="12" height="46" rx="2" fill="#22d47a"/>
+          <line x1="76" y1="68" x2="76" y2="76" stroke="#22d47a" stroke-width="2"/>
+          <!-- small red inside -->
+          <line x1="91" y1="32" x2="91" y2="38" stroke="#ff3f5e" stroke-width="2"/>
+          <rect x="85" y="38" width="12" height="22" rx="2" fill="#ff3f5e"/>
+          <line x1="91" y1="60" x2="91" y2="66" stroke="#ff3f5e" stroke-width="2"/>
+          <polyline points="110,54 130,68 148,80" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- label big green — left, row 1 -->
+          <text x="76" y="90" text-anchor="middle" fill="#22d47a" font-size="9" font-family="Manrope" font-weight="700">▲ большая</text>
+          <!-- label small red — right, row 2 -->
+          <text x="91" y="104" text-anchor="middle" fill="#ff3f5e" font-size="9" font-family="Manrope" font-weight="700">▶ малая</text>
+        </svg>
+      </div>
+      <div class="ptitle">Медвежий Харами</div>
+      <div class="pdesc">Маленькая красная свеча внутри большой зелёной. Импульс роста угасает — первый предупредительный сигнал разворота вниз.</div>
+      <span class="ptag">Рост замедляется — жди разворота</span>
+    </div>
+
+    <!-- BEAR ENGULFING -->
+    <div class="pcard bear">
+      <span class="signal-badge">SELL</span>
+      <div class="chart-area">
+        <svg width="160" height="100" viewBox="0 0 160 100">
+          <polyline points="10,66 30,54 50,42" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <!-- small green -->
+          <line x1="72" y1="28" x2="72" y2="34" stroke="#22d47a" stroke-width="2"/>
+          <rect x="66" y="34" width="12" height="26" rx="2" fill="#22d47a"/>
+          <line x1="72" y1="60" x2="72" y2="66" stroke="#22d47a" stroke-width="2"/>
+          <!-- big red engulfs -->
+          <line x1="92" y1="20" x2="92" y2="28" stroke="#ff3f5e" stroke-width="2"/>
+          <rect x="85" y="28" width="14" height="46" rx="2" fill="#ff3f5e"/>
+          <line x1="92" y1="74" x2="92" y2="82" stroke="#ff3f5e" stroke-width="2"/>
+          <polyline points="112,58 132,72 150,84" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-dasharray="3,3"/>
+          <text x="92" y="97" text-anchor="middle" fill="#ff3f5e" font-size="9" font-family="Manrope" font-weight="700">поглощает ↓</text>
+        </svg>
+      </div>
+      <div class="ptitle">Медвежье Поглощение</div>
+      <div class="pdesc">Красная свеча полностью поглощает зелёную. Продавцы захватили инициативу — один из надёжнейших сигналов для входа в шорт.</div>
+      <span class="ptag">Продавцы взяли полный контроль</span>
+    </div>
+
+  </div><!-- /grid bear -->
+
+  <!-- ══════ WHY ══════ -->
+  <div class="why">
+    <h3>⚡ Почему это важно знать?</h3>
+    <div class="why-grid">
+      <div class="why-item"><div class="icon">📈</div>Работают на крипте, акциях и форексе</div>
+      <div class="why-item"><div class="icon">🎯</div>Вход в сделку точно в нужный момент</div>
+      <div class="why-item"><div class="icon">🔮</div>Видишь разворот до того, как он случился</div>
+      <div class="why-item"><div class="icon">🧠</div>Убираешь эмоции — торгуешь по системе</div>
+      <div class="why-item"><div class="icon">⏱</div>Применяются на любом таймфрейме</div>
+      <div class="why-item"><div class="icon">🏦</div>Используют профессионалы с Уолл-стрит</div>
+    </div>
+  </div>
+
+  <!-- ══════ BOT BLOCK ══════ -->
+  <div class="bot-block">
+    <div class="bot-header">
+      <div class="bot-logo">🤖</div>
+      <div>
+        <div class="bot-name">Quantum Trading AI</div>
+        <div class="bot-sub">Торговый бот нового поколения</div>
+      </div>
+    </div>
+
+    <div class="bot-stats">
+      <div class="stat">
+        <div class="val green">81%</div>
+        <div class="lbl">Проходимость сделок</div>
+      </div>
+      <div class="stat">
+        <div class="val">6+</div>
+        <div class="lbl">Месяцев разработки</div>
+      </div>
+      <div class="stat">
+        <div class="val green">$0</div>
+        <div class="lbl">Стоимость входа в команду</div>
+      </div>
+    </div>
+
+    <ul class="bot-features">
+      <li>Сигналы в реальном времени 24/7</li>
+      <li>Вход в закрытую команду трейдеров</li>
+      <li>Разборы сделок и обучение</li>
+      <li>Поддержка на каждом шагу</li>
+      <li>Работает на крипторынке</li>
+      <li>Без скрытых платежей и подписок</li>
+    </ul>
+  </div>
+
+  <!-- ══════ CTA ══════ -->
+  <div class="cta">
+    <div class="cta-eyebrow">Quantum Trading AI</div>
+    <h3>Начни зарабатывать сегодня</h3>
+    <p>Зарегистрируйся на бирже, внеси <strong>минимальный депозит от $50</strong> и получи бесплатный доступ в нашу команду — сигналы нашего бота с проходимостью <strong>81%</strong> сразу в твоём Telegram.</p>
+
+    <div>
+      <div class="deposit-badge">
+        <span class="arrow">💵</span>
+        Минимальный старт — всего $50
+      </div>
+    </div>
+
+    <div>
+      <a href="https://u3.shortink.io/smart/DLDCBnBMA136rO" class="btn" target="_blank">
+        Зарегистрироваться на бирже
+        <span class="arr">→</span>
+      </a>
+    </div>
+
+    <div class="free-note">
+      Регистрация бесплатная · Вход в команду <strong>бесплатно</strong> · Начни с $50
+    </div>
+  </div>
+
+  <!-- ══════ CONTACTS ══════ -->
+  <div class="contacts">
+    <div class="contacts-left">
+      <h4>Остались вопросы?</h4>
+      <p>Пишите — отвечаю лично, помогаю с каждым шагом</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <a href="https://t.me/quantum_trading_official" class="tg-btn" target="_blank">
+        <span class="tg-icon">📢</span>
+        Канал
+      </a>
+      <a href="https://t.me/mikhailquantum" class="tg-btn" target="_blank">
+        <span class="tg-icon">✈️</span>
+        @mikhailquantum
+      </a>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    © Quantum Trading AI · <span>Технический анализ · Трейдинг</span>
+  </footer>
+
+</div>
+</div>
+</body>
+</html>
